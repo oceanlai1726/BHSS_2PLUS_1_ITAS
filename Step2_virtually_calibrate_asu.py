@@ -14,7 +14,7 @@ warnings.filterwarnings("ignore")
 
 script_path = Path(__file__)
 
-__S2_version__  = "1.0.0"
+__S2_version__  = "1.1.0"
 __S2_latest_update__= datetime.fromtimestamp(script_path.stat().st_mtime).strftime('%b %d, %Y at %H:%M')
 
 
@@ -406,7 +406,7 @@ def write_magnetic_zero_angle_json(json_path, raw_json, json_key, magnetic_zero_
     return raw_json
 
 
-def perform_virtual_calib_asu (json_path, adc_dict, raw_json, calibrate_hall_ic_zero : False, plot_results: False):
+def perform_virtual_calib_asu (json_path, adc_dict, raw_json, plot_results: False):
     
     print("\nSTART STEP 2")
     
@@ -428,7 +428,28 @@ def perform_virtual_calib_asu (json_path, adc_dict, raw_json, calibrate_hall_ic_
         # # interpolate the ASU json measurement data
         df_cw = interpolate_df_data_optimized(df_sep_cw, stiffness_dict)
         df_ccw = interpolate_df_data_optimized(df_sep_ccw, stiffness_dict)
-        
+
+        # # 1. 需要导出的关键列（根据你df实际列名，缺失的会自动跳过）
+        # debug_cols = [
+        #     "Ref_IS", "time",
+        #     "IC1_adc1_x", "IC1_adc1_y", "IC2_adc1_x", "IC2_adc1_y",
+        #     "IC1_adc2_x", "IC1_adc2_y", "IC2_adc2_x", "IC2_adc2_y",
+        #     "IC1_calc_A1", "IC2_calc_A1", "IC1_calc_A2", "IC2_calc_A2",
+        #     "M1", "M1_vector_len"
+        # ]
+        #
+        # # 2. 阶段①：插值前的原始pivot（df_sep_cw / df_sep_ccw）
+        # for tag, df in [("CW", df_sep_cw), ("CCW", df_sep_ccw)]:
+        #     cols = [c for c in debug_cols if c in df.columns]
+        #     df[cols].to_csv(f"./debug_sep_{tag.lower()}_RAW.csv", index=False)
+        #     print(f"[导出] df_sep_{tag.lower()} 插值前原始数据 → debug_sep_{tag.lower()}_RAW.csv，行数={len(df)}")
+        #
+        # # 3. 阶段②：插值后（df_cw / df_ccw）
+        # for tag, df in [("CW", df_cw), ("CCW", df_ccw)]:
+        #     cols = [c for c in debug_cols if c in df.columns]
+        #     df[cols].to_csv(f"./debug_cw_{tag.lower()}_INTERP.csv", index=False)
+        #     print(f"[导出] df_{tag.lower()} 插值后数据 → debug_cw_{tag.lower()}_INTERP.csv，行数={len(df)}")
+
         #return df_idx_cw, df_idx_ccw, df_sep_cw, df_sep_ccw, df_cw, df_ccw
         # perofm the virtual calibration 
         df_cw_calib = calc_df_calibrated(df_cw, adc_dict, stiffness_dict)
@@ -499,14 +520,14 @@ def perform_virtual_calib_asu (json_path, adc_dict, raw_json, calibrate_hall_ic_
             Compute circular error with an optional center_rad override to fix seam splits.
             """
             # Convert encoder counts to physical units
-            sensor = a.astype(float) * period / 2 ** 16
-
+            sensor = a.astype(float) * period / 2**16
+            
             # Wrapped error in [-period/2, period/2)
             error = ((sensor - ref + period / 2) % period) - period / 2
-
+            
             # Convert to radians for circular statistics
             error_rad = error * (2 * np.pi / period)
-
+            
             if center_rad_override is not None:
                 center_rad = center_rad_override
             else:
@@ -653,126 +674,127 @@ def perform_virtual_calib_asu (json_path, adc_dict, raw_json, calibrate_hall_ic_
         
         
         ######################################### SAS  ########################################################################################
-        if calibrate_hall_ic_zero == True:
-        
-            df_cw_mag = df_cw_calib[df_cw_calib['M1'].notna() & (df_cw_calib['M1'] != 0)]
-            df_ccw_mag = df_ccw_calib[df_ccw_calib['M1'].notna() & (df_ccw_calib['M1'] != 0)]
-            
-            #df_cw_calib['M1'].fillna(0, inplace=True) 
-            #df_ccw_calib['M1'].fillna(0, inplace=True)
-            
-            #df_cw_calib['M1_vector'] = df_cw['M1_vector_len']
-            #df_ccw_calib['M1_vector'] = df_ccw['M1_vector_len']
-            
-            # Zero - setting Magnetic IC
-            def calc_m1_offset(df_cw_mag, df_ccw_mag):
-                x_min = min(
-                    df_ccw_mag['Ref_IS'].min(),
-                    df_cw_mag['Ref_IS'].min()
-                )
-                
-                x_max = max(
-                    df_ccw_mag['Ref_IS'].max(),
-                    df_cw_mag['Ref_IS'].max()
-                )
-                
-                x_span = x_max - x_min
-                
-                # Select valid range based on available X-axis size
-                # the magnetic one is having a period of 189deg x 2 = 378 - use the complete range
-                if 399 <= x_span < 800:
-                    range_min = 11
-                    range_max = 389
-                elif x_span >= 800:
-                    range_min = 20
-                    range_max = 776
-                else:
-                    raise ValueError(
-                        f"Unsupported X-axis size: {x_span:.1f}. Expected >380."
-                    )
-                
-                # Filter valid range
-                df_ccw_mag = df_ccw_mag[
-                    (df_ccw_mag['Ref_IS'] >= range_min) &
-                    (df_ccw_mag['Ref_IS'] <= range_max)
-                ]
-                
-                df_cw_mag = df_cw_mag[
-                    (df_cw_mag['Ref_IS'] >= range_min) &
-                    (df_cw_mag['Ref_IS'] <= range_max)
-                ]
-                
-                combined = pd.concat([df_cw_mag, df_ccw_mag])
-                
-                # 1. Convert the RAW error (in counts) to Radians
-                sensor_deg = combined['M1'] / 65536 * 360
-                ref_deg = combined['Ref_IS'] * 80 / 42
-                error_rad = np.radians((-sensor_deg + ref_deg + 180) % 360 - 180)
-                
-                # 2. Find the min and max error using vector components to safely handle wrap-around
-                # (Converting back to degrees/counts for the bounds)
-                error_deg = np.degrees(error_rad)
-                
-                # Alternatively, find min/max via circular statistics (using sin/cos components)
-                mean_sin = np.mean(np.sin(error_rad))
-                mean_cos = np.mean(np.cos(error_rad))
-                center_error_rad = np.arctan2(mean_sin, mean_cos)
-                
-                # Unwrap errors safely
-                unwrapped_error_deg = np.degrees(
-                    (error_rad - center_error_rad + np.pi) % (2 * np.pi) - np.pi
-                ) + np.degrees(center_error_rad)
-                
-                # Find the true bounds of the spread
-                min_error_deg = np.min(unwrapped_error_deg)
-                max_error_deg = np.max(unwrapped_error_deg)
-                
-                # The center of the spread (Mid-range)
-                midpoint_error_deg = -(min_error_deg + max_error_deg) / 2
-
-                # Convert to counts
-                midpoint_error_counts = (midpoint_error_deg)/360*65536
-                return int(midpoint_error_counts)
-            
-            
-            #df_cw_mag['M1_err_bfr'] = ((-df_cw_mag['M1']/65536*360*42/80 + df_cw_mag['Ref_IS']+ 189/2)%189 - 189/2)
-            #df_ccw_mag['M1_err_bfr'] = ((-df_ccw_mag['M1']/65536*360*42/80  + df_ccw_mag['Ref_IS'] + 189/2)%189 - 189/2)
-                        
-            M1_offset = calc_m1_offset(df_cw_mag, df_ccw_mag)
-            
-            adc_dict['M1_offset'] = np.uint16(M1_offset%65536)
-        
-            df_cw_mag['M1_off'] = (df_cw_mag['M1'].astype(np.int64) - M1_offset) % 65536
-            
-            df_ccw_mag['M1_off'] = (df_ccw_mag['M1'].astype(np.int64) - M1_offset) % 65536
-                
-            df_cw_mag['M1_err_aft'] = ((-df_cw_mag['M1_off']/65536*360*42/80 + df_cw_mag['Ref_IS'] +189/2)%189 - 189/2)
-            df_ccw_mag['M1_err_aft'] = ((-df_ccw_mag['M1_off']/65536*360*42/80 + df_ccw_mag['Ref_IS'] +189/2)%189 - 189/2)
-            
-            # CHECK THE MAGNETIC ZERO - POINT QUALITY
-            signals = ['M1_err_aft']
-            
-            for sig in signals:
-                cw_dev = np.max(np.abs(df_cw_mag[sig]))
-                ccw_dev = np.max(np.abs(df_ccw_mag[sig]))
-        
-                quality = 100 * (1 - abs(cw_dev - ccw_dev) / max(cw_dev, ccw_dev))
-                
-                diff = abs(cw_dev - ccw_dev)
-                # print(f"{sig}: ",
-                #       f"CW={cw_dev:.1f}, "
-                #       f"CCW={ccw_dev:.1f}, "
-                #       f"Diff={diff:.1f}"
-                #       )
-                
-                if quality < 70:
-                    print(f"WARNING: {sig.split('_err')[0]} CW / CCW asymmetry exceeds 30%. Verify the Zero-point calibration settings!")
-            
-            #### WRITES THE MAGNETIC ANGLE OFFSETS #########################################################   
-            raw_json = write_magnetic_zero_angle_json(json_path, raw_json, 'm1', adc_dict['M1_offset'])
-            
-        else:
-            print ('\nNo Hall IC zero-point calibration!\n')
+        # if calibrate_hall_ic_zero == True:
+        #
+        #     df_cw_mag = df_cw_calib[df_cw_calib['M1'].notna() & (df_cw_calib['M1'] != 0)]
+        #     df_ccw_mag = df_ccw_calib[df_ccw_calib['M1'].notna() & (df_ccw_calib['M1'] != 0)]
+        #
+        #     #df_cw_calib['M1'].fillna(0, inplace=True)
+        #     #df_ccw_calib['M1'].fillna(0, inplace=True)
+        #
+        #     #df_cw_calib['M1_vector'] = df_cw['M1_vector_len']
+        #     #df_ccw_calib['M1_vector'] = df_ccw['M1_vector_len']
+        #
+        #     # Zero - setting Magnetic IC
+        #     def calc_m1_offset(df_cw_mag, df_ccw_mag):
+        #         x_min = min(
+        #             df_ccw_mag['Ref_IS'].min(),
+        #             df_cw_mag['Ref_IS'].min()
+        #         )
+        #
+        #         x_max = max(
+        #             df_ccw_mag['Ref_IS'].max(),
+        #             df_cw_mag['Ref_IS'].max()
+        #         )
+        #
+        #         x_span = x_max - x_min
+        #
+        #         # Select valid range based on available X-axis size
+        #         # the magnetic one is having a period of 189deg x 2 = 378 - use the complete range
+        #         if 399 <= x_span < 800:
+        #             range_min = 11
+        #             range_max = 389
+        #         elif x_span >= 800:
+        #             range_min = 20
+        #             range_max = 776
+        #         else:
+        #             raise ValueError(
+        #                 f"Unsupported X-axis size: {x_span:.1f}. Expected >380."
+        #             )
+        #
+        #         # Filter valid range
+        #         df_ccw_mag = df_ccw_mag[
+        #             (df_ccw_mag['Ref_IS'] >= range_min) &
+        #             (df_ccw_mag['Ref_IS'] <= range_max)
+        #         ]
+        #
+        #         df_cw_mag = df_cw_mag[
+        #             (df_cw_mag['Ref_IS'] >= range_min) &
+        #             (df_cw_mag['Ref_IS'] <= range_max)
+        #         ]
+        #
+        #         combined = pd.concat([df_cw_mag, df_ccw_mag])
+        #
+        #         # 1. Convert the RAW error (in counts) to Radians
+        #         sensor_deg = combined['M1'] / 65536 * 360
+        #         ref_deg = combined['Ref_IS'] * 80 / 42
+        #         error_rad = np.radians((-sensor_deg + ref_deg + 180) % 360 - 180)
+        #
+        #         # 2. Find the min and max error using vector components to safely handle wrap-around
+        #         # (Converting back to degrees/counts for the bounds)
+        #         error_deg = np.degrees(error_rad)
+        #
+        #         # Alternatively, find min/max via circular statistics (using sin/cos components)
+        #         mean_sin = np.mean(np.sin(error_rad))
+        #         mean_cos = np.mean(np.cos(error_rad))
+        #         center_error_rad = np.arctan2(mean_sin, mean_cos)
+        #
+        #         # Unwrap errors safely
+        #         unwrapped_error_deg = np.degrees(
+        #             (error_rad - center_error_rad + np.pi) % (2 * np.pi) - np.pi
+        #         ) + np.degrees(center_error_rad)
+        #
+        #         # Find the true bounds of the spread
+        #         min_error_deg = np.min(unwrapped_error_deg)
+        #         max_error_deg = np.max(unwrapped_error_deg)
+        #
+        #         # The center of the spread (Mid-range)
+        #         midpoint_error_deg = -(min_error_deg + max_error_deg) / 2
+        #
+        #         #print (midpoint_error_deg)
+        #         # Convert to counts
+        #         midpoint_error_counts = (midpoint_error_deg)/360*65536
+        #         return int(midpoint_error_counts)
+        #
+        #
+        #     #df_cw_mag['M1_err_bfr'] = ((-df_cw_mag['M1']/65536*360*42/80 + df_cw_mag['Ref_IS']+ 189/2)%189 - 189/2)
+        #     #df_ccw_mag['M1_err_bfr'] = ((-df_ccw_mag['M1']/65536*360*42/80  + df_ccw_mag['Ref_IS'] + 189/2)%189 - 189/2)
+        #
+        #     M1_offset = calc_m1_offset(df_cw_mag, df_ccw_mag)
+        #
+        #     adc_dict['M1_offset'] = np.uint16(M1_offset%65536)
+        #
+        #     df_cw_mag['M1_off'] = (df_cw_mag['M1'].astype(np.int64) - M1_offset) % 65536
+        #
+        #     df_ccw_mag['M1_off'] = (df_ccw_mag['M1'].astype(np.int64) - M1_offset) % 65536
+        #
+        #     df_cw_mag['M1_err_aft'] = ((-df_cw_mag['M1_off']/65536*360*42/80 + df_cw_mag['Ref_IS'] +189/2)%189 - 189/2)
+        #     df_ccw_mag['M1_err_aft'] = ((-df_ccw_mag['M1_off']/65536*360*42/80 + df_ccw_mag['Ref_IS'] +189/2)%189 - 189/2)
+        #
+        #     # CHECK THE MAGNETIC ZERO - POINT QUALITY
+        #     signals = ['M1_err_aft']
+        #
+        #     for sig in signals:
+        #         cw_dev = np.max(np.abs(df_cw_mag[sig]))
+        #         ccw_dev = np.max(np.abs(df_ccw_mag[sig]))
+        #
+        #         quality = 100 * (1 - abs(cw_dev - ccw_dev) / max(cw_dev, ccw_dev))
+        #
+        #         diff = abs(cw_dev - ccw_dev)
+        #         # print(f"{sig}: ",
+        #         #       f"CW={cw_dev:.1f}, "
+        #         #       f"CCW={ccw_dev:.1f}, "
+        #         #       f"Diff={diff:.1f}"
+        #         #       )
+        #
+        #         if quality < 70:
+        #             print(f"WARNING: {sig.split('_err')[0]} CW / CCW asymmetry exceeds 30%. Verify the Zero-point calibration settings!")
+        #
+        #     #### WRITES THE MAGNETIC ANGLE OFFSETS #########################################################
+        #     raw_json = write_magnetic_zero_angle_json(json_path, raw_json, 'm1', adc_dict['M1_offset'])
+        #
+        # else:
+        #     print ('\nNo Hall IC zero-point calibration!\n')
             
         if plot_results == True:
             import matplotlib.pyplot as plt
@@ -822,10 +844,10 @@ def perform_virtual_calib_asu (json_path, adc_dict, raw_json, calibrate_hall_ic_
             
             #fig.legend(handles, labels, loc='upper center', bbox_to_anchor=(0.5, 0.99), ncol=4)
             
-            if calibrate_hall_ic_zero == True:
-                ax[2][0].set_title('Hall IC ERROR before Zero-Angle offset Main Gear Ref')
-                ax[2][0].plot(df_cw_mag['Ref_IS'],  df_cw_mag['M1'], linestyle='--')
-                ax[2][0].plot(df_ccw_mag['Ref_IS'],  df_ccw_mag['M1'])
+            # if calibrate_hall_ic_zero == True:
+            #     ax[2][0].set_title('Hall IC ERROR before Zero-Angle offset Main Gear Ref')
+            #     ax[2][0].plot(df_cw_mag['Ref_IS'],  df_cw_mag['M1'], linestyle='--')
+            #     ax[2][0].plot(df_ccw_mag['Ref_IS'],  df_ccw_mag['M1'])
             
             # Loop through every subplot in your grid and turn on the grid
             for row in ax:
@@ -867,13 +889,13 @@ def perform_virtual_calib_asu (json_path, adc_dict, raw_json, calibrate_hall_ic_
             ax2[1][1].axvline(135, color='black', linestyle='--')
             ax2[1][1].axvline(180, color='black', linestyle='--')
             
-            if calibrate_hall_ic_zero == True:
-                ax2[2][1].set_title('Hall IC ERROR after Zero-Angle offset Main Gear Ref')
-                ax2[2][1].plot(df_cw_mag['Ref_IS'], df_cw_mag['M1_off'], linestyle='--')
-                ax2[2][1].plot(df_ccw_mag['Ref_IS'], df_ccw_mag['M1_off'])
-                ax2[2][1].axvline(0, color='red', linestyle='--')
-                ax2[2][1].axvline(189, color='red', linestyle='--')
-                ax2[2][1].axvline(189 * 2, color='red', linestyle='--')
+            # if calibrate_hall_ic_zero == True:
+            #     ax2[2][1].set_title('Hall IC ERROR after Zero-Angle offset Main Gear Ref')
+            #     ax2[2][1].plot(df_cw_mag['Ref_IS'], df_cw_mag['M1_off'], linestyle='--')
+            #     ax2[2][1].plot(df_ccw_mag['Ref_IS'], df_ccw_mag['M1_off'])
+            #     ax2[2][1].axvline(0, color='red', linestyle='--')
+            #     ax2[2][1].axvline(189, color='red', linestyle='--')
+            #     ax2[2][1].axvline(189 * 2, color='red', linestyle='--')
                 
             for row in ax2:
                 for single_ax in row:

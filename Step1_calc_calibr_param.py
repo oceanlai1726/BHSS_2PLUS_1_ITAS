@@ -346,22 +346,7 @@ def calc_calib_working_reg(json_path, raw_json, direction, inductive_ICs):
             adc_x2_all = np.array(ic_data[5])[idx1:idx2]
             x4_all = np.array(ic_data[6])[idx1:idx2]
             adc_y2_all = np.array(ic_data[7])[idx1:idx2]
-
-            # print("\n" + "=" * 80)
-            # print(f"截取区间: idx1={idx1}, idx2={idx2}, 数据总长度: {len(x1_all)}")
-            # print("-" * 80)
-            # # 打印前 5 个点和后 5 个点，看看首尾是否对齐
-            # print(f"X1 参考角(°)  (Head): {np.round(x1_all[:5], 3)} ... (Tail): {np.round(x1_all[-5:], 3)}")
-            # print(f"ADC1_X 原始值  (Head): {np.round(adc_x1_all[:5], 1)} ... (Tail): {np.round(adc_x1_all[-5:], 1)}")
-            # print(f"X2 参考角(°)  (Head): {np.round(x2_all[:5], 3)} ... (Tail): {np.round(x2_all[-5:], 3)}")
-            # print(f"ADC1_Y 原始值  (Head): {np.round(adc_y1_all[:5], 1)} ... (Tail): {np.round(adc_y1_all[-5:], 1)}")
-            # print("-" * 80)
-            # print(f"X3 参考角(°)  (Head): {np.round(x3_all[:5], 3)} ... (Tail): {np.round(x3_all[-5:], 3)}")
-            # print(f"ADC2_X 原始值  (Head): {np.round(adc_x2_all[:5], 1)} ... (Tail): {np.round(adc_x2_all[-5:], 1)}")
-            # print(f"X4 参考角(°)  (Head): {np.round(x4_all[:5], 3)} ... (Tail): {np.round(x4_all[-5:], 3)}")
-            # print(f"ADC2_Y 原始值  (Head): {np.round(adc_y2_all[:5], 1)} ... (Tail): {np.round(adc_y2_all[-5:], 1)}")
-            # print("=" * 80 + "\n")
-
+    
             for adc in ['ADC1', 'ADC2']:
                 if adc == 'ADC1':
                     x1 = x1_all
@@ -428,18 +413,6 @@ def calc_calib_working_reg(json_path, raw_json, direction, inductive_ICs):
                     WINGS,
                     initial_guess=init_guess
                 )
-
-                # print("\n" + "=" * 60)
-                # print(f"⚙️  优化完成: IC{IC + 1} - {adc} (极对数 WINGS={WINGS})")
-                # print("-" * 60)
-                # print(f"  初始猜测 (init_guess) : {init_guess}")
-                # print(f"  计算得到 DC_ADC_X     : {result['sin_dc']}")
-                # print(f"  计算得到 DC_ADC_Y     : {result['cos_dc']}")
-                # print(f"  计算得到 GAIN_Y       : {result['cos_ampl']}")
-                # print(f"  计算得到 ORTO_Y       : {result['cos_orto']}")
-                # print(f"  FFT谐波残差(Sum)      : {result['fft_harmonics_sum']:.6f}")
-                # print(f"  优化器状态 (Success)  : {result['success']}")
-                # print("=" * 60 + "\n")
 
                 # Store results in ADC dictionary
                 adc_dict['DC_ADC_X']         = signed16_to_unsigned16(result['sin_dc'])

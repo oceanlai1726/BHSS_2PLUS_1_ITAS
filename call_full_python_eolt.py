@@ -9,12 +9,16 @@ import ujson
 import numpy as np
 from Step1_calc_calibr_param import calc_calib_working_reg, __S1_version__, __S1_latest_update__
 from Step2_virtually_calibrate_asu import perform_virtual_calib_asu, __S2_version__, __S2_latest_update__
-from Step3_calc_asu_performance import calculate_asu_performance, __S3_version__, __S3_latest_update__
-from Step4_calc_tsu_performance import calculate_tsu_performance, __S4_version__, __S4_latest_update__
+# from Step3_calc_asu_performance import calculate_asu_performance, __S3_version__, __S3_latest_update__
+# from Step4_calc_tsu_performance import calculate_tsu_performance, __S4_version__, __S4_latest_update__
 from optimization_code import __O1_version__ ,  __O1_latest_update__
 
 
-json_path = r"C:\Users\oceanl\Desktop\test data\20261120\20\CI458922632402000025.json"
+json_path = r"C:\Users\oceanl\Desktop\test data\2+1 5EA新品\35044765943504017350A03092600001284_6A995727.json"
+
+
+with open(json_path, "r") as f:
+    raw_json = ujson.loads(f.read())
 
 # ===================== SHA256  =====================
 def get_file_sha256(file_path: str) -> str:
@@ -121,8 +125,8 @@ print("-" * 60)
 print(f"{'Step 1: Calc Calibr Param':<32} | v{__S1_version__:<7} | {__S1_latest_update__}")
 print(f"{'Step 1: Calibration Optimizer':<32} | v{__O1_version__:<7} | {__O1_latest_update__}")
 print(f"{'Step 2: Virtually Calibrate ASU':<32} | v{__S2_version__:<7} | {__S2_latest_update__}")
-print(f"{'Step 3: Calc ASU Performance':<32} | v{__S3_version__:<7} | {__S3_latest_update__}")
-print(f"{'Step 4: Calc TSU Performance':<32} | v{__S4_version__:<7} | {__S4_latest_update__}")
+# print(f"{'Step 3: Calc ASU Performance':<32} | v{__S3_version__:<7} | {__S3_latest_update__}")
+# print(f"{'Step 4: Calc TSU Performance':<32} | v{__S4_version__:<7} | {__S4_latest_update__}")
 print("=" * 60)
 
 # HELPER FUNCTION
@@ -295,27 +299,26 @@ def write_system_versions_inplace(json_path: str, data: dict, python_ver, pipeli
 
 ############################################ STEP 1 ASU #################################################################################
 
-with open(json_path, "r") as f:
-    raw_json = ujson.loads(f.read())
 
-
-tsu_exists = False
-try:
-    tsu_data = raw_json.get('log', {}).get('daq', {}).get('tsu')
-    tsu_exists = tsu_data is not None
-    print(f"tsu_exists value: {tsu_exists}")
-except Exception as e:
-    print(f"An error occurred while checking the tsu field.: {str(e)}")
-    tsu_exists = False
-
-rsu_exists = False
-try:
-    rsu_data = raw_json.get('log', {}).get('daq', {}).get('rsu')
-    rsu_exists = rsu_data is not None
-    print(f"rsu_exists value: {rsu_exists}")
-except Exception as e:
-    print(f"An error occurred while checking the rsu field.: {str(e)}")
-    rsu_exists = False
+#
+#
+# tsu_exists = False
+# try:
+#     tsu_data = raw_json.get('log', {}).get('daq', {}).get('tsu')
+#     tsu_exists = tsu_data is not None
+#     print(f"tsu_exists value: {tsu_exists}")
+# except Exception as e:
+#     print(f"An error occurred while checking the tsu field.: {str(e)}")
+#     tsu_exists = False
+#
+# rsu_exists = False
+# try:
+#     rsu_data = raw_json.get('log', {}).get('daq', {}).get('rsu')
+#     rsu_exists = rsu_data is not None
+#     print(f"rsu_exists value: {rsu_exists}")
+# except Exception as e:
+#     print(f"An error occurred while checking the rsu field.: {str(e)}")
+#     rsu_exists = False
 #t1 = time.time()
 #t_step0 = t1 - t0
 
@@ -348,7 +351,7 @@ if not step2_pass:
 
 # STEP 2 – VIRTUAL CALIBRATION ASU - Determines the angle offsets of inductive and magnetic signals
 try:
-    raw_json = perform_virtual_calib_asu(json_path, adc_dict, raw_json, calibrate_hall_ic_zero = True, plot_results = True)
+    raw_json = perform_virtual_calib_asu(json_path, adc_dict, raw_json, plot_results = False)
 except Exception as e:
     print(f"Step 2 fail reason: {e}")
     raw_json['log']['calib_data']['exit code'] = 3036
@@ -385,22 +388,22 @@ print ('IC2 Inductive A2 Offset:',adc_dict['IC2']['Angle_2_offset'])
 #     print("\nRSU data not available, skipping step 3!")
 #     rsu_exists = False
 
-if rsu_exists:
-    step3_file = "Step3_calc_asu_performance.cp311-win_amd64.pyd"
-    step3_pass, err_code = check_step_file_valid(step3_file, build_info_json)
-    if not step3_pass:
-        raw_json.setdefault("log", {}).setdefault("calib_data", {})["exit code"] = err_code
-        raise SystemExit(f"【Exit】{step3_file} Integrity check failed!!!err_code：{err_code}")
-
-    # STEP 3 – ASU PERFORMANCE
-    try:
-        raw_json, df_asu_tq_performance, df_asu_sas_performance = calculate_asu_performance(json_path, raw_json, adc_dict, plot_results=True)
-    except Exception as e:
-        print(f"Step 3 fail reason: {e}")
-        raw_json['log']['calib_data']['exit code'] = 3036
-
-else:
-    print(f"rsu section is null or does not exist, skip Step 3")
+# if rsu_exists:
+#     step3_file = "Step3_calc_asu_performance.cp311-win_amd64.pyd"
+#     step3_pass, err_code = check_step_file_valid(step3_file, build_info_json)
+#     if not step3_pass:
+#         raw_json.setdefault("log", {}).setdefault("calib_data", {})["exit code"] = err_code
+#         raise SystemExit(f"【Exit】{step3_file} Integrity check failed!!!err_code：{err_code}")
+#
+#     # STEP 3 – ASU PERFORMANCE
+#     try:
+#         raw_json, df_asu_tq_performance, df_asu_sas_performance = calculate_asu_performance(json_path, raw_json, adc_dict, plot_results=False)
+#     except Exception as e:
+#         print(f"Step 3 fail reason: {e}")
+#         raw_json['log']['calib_data']['exit code'] = 3036
+#
+# else:
+#     print(f"rsu section is null or does not exist, skip Step 3")
 
 
 # ############################################ STEP 4 TSU #################################################################################
@@ -423,20 +426,20 @@ else:
 #     print("\nTSU data not available, skipping step 4!")
 #     tsu_exists = False
 
-if tsu_exists:
-    step4_file = "Step4_calc_tsu_performance.cp311-win_amd64.pyd"
-    step4_pass, err_code = check_step_file_valid(step4_file, build_info_json)
-    if not step4_pass:
-        raw_json.setdefault("log", {}).setdefault("calib_data", {})["exit code"] = err_code
-        raise SystemExit(f"【Exit】{step4_file} Integrity check failed!!!err_code：{err_code}")
-
-    try:
-        raw_json, df_tsu_tq_performance = calculate_tsu_performance(json_path, raw_json, plot_results=False)
-    except Exception as e:
-         print(f"Step 4 fail reason: {e}")
-         raw_json['log']['calib_data']['exit code'] = 4030
-else:
-    print(f"tsu section is null or does not exist, skip Step 4")
-
+# if tsu_exists:
+#     step4_file = "Step4_calc_tsu_performance.cp311-win_amd64.pyd"
+#     step4_pass, err_code = check_step_file_valid(step4_file, build_info_json)
+#     if not step4_pass:
+#         raw_json.setdefault("log", {}).setdefault("calib_data", {})["exit code"] = err_code
+#         raise SystemExit(f"【Exit】{step4_file} Integrity check failed!!!err_code：{err_code}")
+#
+#     try:
+#         raw_json, df_tsu_tq_performance = calculate_tsu_performance(json_path, raw_json, plot_results=False)
+#     except Exception as e:
+#          print(f"Step 4 fail reason: {e}")
+#          raw_json['log']['calib_data']['exit code'] = 4030
+# else:
+#     print(f"tsu section is null or does not exist, skip Step 4")
+#
 # with open(json_path, "w", encoding="utf-8") as f:
 #     ujson.dump(raw_json, f, indent=2)
