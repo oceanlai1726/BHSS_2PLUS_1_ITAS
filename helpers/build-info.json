@@ -1,0 +1,22 @@
+{
+  "project_name": "BHSS_iTAS_2plus1",
+  "CI_number": "45892",
+  "build_version": "1.0.0",
+  "build_timestamp": "Aug 25, 2026 at 18:27",
+  "git_commit": "936a01993b7c87b05f1282b0870015345ea899d8",
+  "git_branch": "master",
+  "python_version": "3.11.12",
+  "dependencies": {
+    "matplotlib": "3.10.3",
+    "scipy": "1.15.2",
+    "numpy": "2.2.6",
+    "pandas": "2.2.3"
+  },
+  "enable_step_hash_check": false,
+  "step_hash": {
+    "Step1_calc_calibr_param.cp311-win_amd64.pyd": "efa6c09820b1b11e7a18f6ec313ac4d5d028a2b6416bd88183b745b4287c91f6",
+    "Step2_virtually_calibrate_asu.cp311-win_amd64.pyd": "0f558f162e3c288814493cec21324987ef45e3f3a528e10f52e5cb699131c9fc",
+    "Step3_calc_asu_performance.cp311-win_amd64.pyd": "5baf0fa1dbb3ef78eca67313f7f812b88c82e35946d0824dcdf31ff9a93a4e6e",
+    "Step4_calc_tsu_performance.cp311-win_amd64.pyd": "61999abd528af9595bd4e4383719af45523edee8822d34ee0887d4edc435c9ba"
+  }
+}
