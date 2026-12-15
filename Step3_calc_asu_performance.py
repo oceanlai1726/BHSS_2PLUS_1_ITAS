@@ -15,7 +15,7 @@ warnings.filterwarnings("ignore")
 
 script_path = Path(__file__)
 
-__S3_version__  = "1.0.0"
+__S3_version__  = "1.0.1"
 __S3_latest_update__= datetime.fromtimestamp(script_path.stat().st_mtime).strftime('%b %d, %Y at %H:%M')
 
 
