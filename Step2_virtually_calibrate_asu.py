@@ -14,7 +14,7 @@ warnings.filterwarnings("ignore")
 
 script_path = Path(__file__)
 
-__S2_version__  = "1.0.0"
+__S2_version__  = "1.1.0"
 __S2_latest_update__= datetime.fromtimestamp(script_path.stat().st_mtime).strftime('%b %d, %Y at %H:%M')
 
 
