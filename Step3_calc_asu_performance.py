@@ -750,8 +750,8 @@ def calculate_asu_performance(json_path, raw_json, adc_dict, plot_results):
         asu_trq_cw['asu_tq_i2_mse']       = round(np.mean(df_t_cw['IC2_T']),3)
         
         # Channel to Channel error 
-        asu_trq_ccw['asu_tq_ix_c2cmax']   = abs(round(find_min_max(df_t_ccw['IC1_T'] - df_t_ccw['IC2_T']), 3))
-        asu_trq_cw['asu_tq_ix_c2cmax']    = abs(round(find_min_max(df_t_cw['IC1_T']  - df_t_cw['IC2_T']), 3))
+        # asu_trq_ccw['asu_tq_ix_c2cmax']   = abs(round(find_min_max(df_t_ccw['IC1_T'] - df_t_ccw['IC2_T']), 3))
+        # asu_trq_cw['asu_tq_ix_c2cmax']    = abs(round(find_min_max(df_t_cw['IC1_T']  - df_t_cw['IC2_T']), 3))
         
         ######################################## Calculates the Steering angle related values ##################################################################
         range_min = 30
@@ -831,9 +831,9 @@ def calculate_asu_performance(json_path, raw_json, adc_dict, plot_results):
         asu_sas_cw['asu_sa_xx_errmax']    = abs(round(find_min_max (df_cw_calib['SAS'] - df_cw_calib['Ref_IS']),3))
         
         # Steering Angle ptp error
-        asu_sas_ccw['asu_sa_xx_errptp']   = abs(round(np.ptp(df_ccw_calib['SAS'] - df_ccw_calib['Ref_IS']),3))
-        asu_sas_cw['asu_sa_xx_errptp']    = abs(round(np.ptp(df_cw_calib['SAS'] - df_cw_calib['Ref_IS']),3))
-        
+        # asu_sas_ccw['asu_sa_xx_errptp']   = abs(round(np.ptp(df_ccw_calib['SAS'] - df_ccw_calib['Ref_IS']),3))
+        # asu_sas_cw['asu_sa_xx_errptp']    = abs(round(np.ptp(df_cw_calib['SAS'] - df_cw_calib['Ref_IS']),3))
+        #
         # Steering Angle hysteresis
         asu_sas['asu_sa_xx_hyst'] = round(compute_hysteresis_and_linearity(df_cw_calib, df_ccw_calib,  col_sas= 'SAS', col_ref='Ref_IS', fit_range_deg=360)[0] ,3)
         
@@ -847,61 +847,61 @@ def calculate_asu_performance(json_path, raw_json, adc_dict, plot_results):
         
         ######################################## ASU SAS NOISE ###################################################################################################
         
-        def calculate_asu_noise (raw_json):
-            
-            def load_noise_json(raw_data):
-                """
-                Loads JSON and extracts DAQ noise data (sici)
-                into a single pandas DataFrame.
-                """
-                data = raw_data["log"]["daq"]["noise"]["sici"]
-            
-                headers = [
-                    "itr_cnt",
-                    "time",
-                    "ref_angle_is",
-                    "ref_angle_os",
-                    "ind_1",
-                    "ind_2",
-                    "mag_1",
-                    "mag_2"
-                ]
-            
-                expected_len = len(headers)
-            
-                if not all(len(row) == expected_len for row in data):
-                    raise ValueError("Row length does not match header definition")
-            
-                df = pd.DataFrame(data, columns=headers)
-            
-                return df
-            
-            df = load_noise_json (raw_json)
-            
-            return  df
-        
-        
-        try:
-            df = calculate_asu_noise (raw_json)
-        
-            df_noise = process_df_indices(df)
-            
-            df_noise = interpolate_df_data(df_noise, stiffness_dict)
-            
-            df_noise['VA'] = 30*(round((2*(df_noise['IC1_calc_A1'].astype(int) & 0xFFFF)/65536 -   \
-                                           3*(df_noise['IC1_calc_A2'].astype(int) & 0xFFFF)/65536),0)%3) + ((df_noise['IC1_calc_A1'].astype(int) & 0xFFFF)/65536*360)/12
-            
-        
-            df_noise['SAS']  = (90*(19*(round((21*(df_noise['M1']/65536*360) - 40*df_noise['VA'])/360,0))%21) +  \
-                                                df_noise['VA'] +945)%1890 - 945
-            
-            asu_sas['asu_sa_xx_noise'] = round(np.ptp(df_noise['SAS']),3)
-            
-        except:
-            
-            print ("Noise data not available!")
-            
-            asu_sas['asu_sa_xx_noise'] = None
+        # def calculate_asu_noise (raw_json):
+        #
+        #     def load_noise_json(raw_data):
+        #         """
+        #         Loads JSON and extracts DAQ noise data (sici)
+        #         into a single pandas DataFrame.
+        #         """
+        #         data = raw_data["log"]["daq"]["noise"]["sici"]
+        #
+        #         headers = [
+        #             "itr_cnt",
+        #             "time",
+        #             "ref_angle_is",
+        #             "ref_angle_os",
+        #             "ind_1",
+        #             "ind_2",
+        #             "mag_1",
+        #             "mag_2"
+        #         ]
+        #
+        #         expected_len = len(headers)
+        #
+        #         if not all(len(row) == expected_len for row in data):
+        #             raise ValueError("Row length does not match header definition")
+        #
+        #         df = pd.DataFrame(data, columns=headers)
+        #
+        #         return df
+        #
+        #     df = load_noise_json (raw_json)
+        #
+        #     return  df
+        #
+        #
+        # try:
+        #     df = calculate_asu_noise (raw_json)
+        #
+        #     df_noise = process_df_indices(df)
+        #
+        #     df_noise = interpolate_df_data(df_noise, stiffness_dict)
+        #
+        #     df_noise['VA'] = 30*(round((2*(df_noise['IC1_calc_A1'].astype(int) & 0xFFFF)/65536 -   \
+        #                                    3*(df_noise['IC1_calc_A2'].astype(int) & 0xFFFF)/65536),0)%3) + ((df_noise['IC1_calc_A1'].astype(int) & 0xFFFF)/65536*360)/12
+        #
+        #
+        #     df_noise['SAS']  = (90*(19*(round((21*(df_noise['M1']/65536*360) - 40*df_noise['VA'])/360,0))%21) +  \
+        #                                         df_noise['VA'] +945)%1890 - 945
+        #
+        #     asu_sas['asu_sa_xx_noise'] = round(np.ptp(df_noise['SAS']),3)
+        #
+        # except:
+        #
+        #     print ("Noise data not available!")
+        #
+        #     asu_sas['asu_sa_xx_noise'] = None
             
         ############################################# Writes the json parameters #################################################################################    
         defined_order_asu_tq = [
@@ -927,9 +927,9 @@ def calculate_asu_performance(json_path, raw_json, adc_dict, plot_results):
                 
                 'asu_tq_i1_vhf',
                 'asu_tq_i2_vhf',
-                'asu_tq_ix_vhf_avg',
+                'asu_tq_ix_vhf_avg'
                 
-                'asu_tq_ix_c2cmax'
+                # 'asu_tq_ix_c2cmax'
             ]
         
         df_asu_tq_performance = combine_param_dicts(cw_dict=asu_trq_cw, ccw_dict=asu_trq_ccw, single_dict=None, defined_order=defined_order_asu_tq)
@@ -939,13 +939,13 @@ def calculate_asu_performance(json_path, raw_json, adc_dict, plot_results):
         
             
             'asu_sa_xx_errmax',
-            'asu_sa_xx_errptp',
+            # 'asu_sa_xx_errptp',
             
             'asu_sa_xx_hyst', 
             'asu_sa_xx_lin', 
-            'asu_sa_xx_kfct',
+            'asu_sa_xx_kfct'
             
-            'asu_sa_xx_noise'
+            # 'asu_sa_xx_noise'
         ]
         
         df_asu_sas_performance = combine_param_dicts(cw_dict=asu_sas_cw , ccw_dict=asu_sas_ccw , single_dict=asu_sas, defined_order=defined_order_asu_sas)
@@ -953,7 +953,7 @@ def calculate_asu_performance(json_path, raw_json, adc_dict, plot_results):
         
         raw_json = write_asu_param_max_from_df(json_path, raw_json,  df_asu_tq_performance, value_col='max_error')
         raw_json = write_asu_param_max_from_df(json_path, raw_json,  df_asu_sas_performance, value_col='max_error')
-        
+
         asu_params = {k: v for k, v in raw_json['log']['param'].items() if k.startswith('asu')}
         print(f"\nasu params: {asu_params}")
         print("\nFINISH STEP 3")
